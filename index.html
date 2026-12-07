@@ -299,6 +299,10 @@
         if (secondsLeft >= 1 && secondsLeft <= 3) {
           shortBeep();
         }
+        const step = sequence[stepIndex];
+        if (step.type === "work" && secondsLeft === step.seconds / 2) {
+          speak("Halbzeit!");
+        }
         if (secondsLeft <= 0) {
           stepIndex++;
           if (stepIndex >= sequence.length) {
