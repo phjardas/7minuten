@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="de">
   <head>
     <meta charset="utf-8" />
     <meta
@@ -55,7 +55,15 @@
         font-size: clamp(14px, 4vw, 18px);
         opacity: 0.6;
         min-height: 1.5em;
-        margin-bottom: 32px;
+      }
+      #hint {
+        font-size: clamp(16px, 4.5vw, 20px);
+        max-width: 32em;
+        min-height: 3em;
+        margin: 8px 0 24px;
+      }
+      #start-screen button {
+        margin-top: 20px;
       }
       #time {
         font-size: clamp(80px, 30vw, 160px);
@@ -101,62 +109,112 @@
   <body>
     <div id="start-screen">
       <h1>7 Minuten</h1>
-      <button id="start-btn">Start</button>
     </div>
 
     <div id="workout-screen">
       <div id="phase"></div>
       <div id="exercise"></div>
       <div id="next"></div>
+      <div id="hint"></div>
       <div id="time"></div>
     </div>
 
     <div id="done-screen" style="display: none">
-      <h1>Done!</h1>
-      <p class="sub">Nice work.</p>
-      <button id="restart-btn">Restart</button>
+      <h1>Geschafft!</h1>
+      <p class="sub">Gut gemacht.</p>
+      <button id="restart-btn">Zurück</button>
     </div>
 
     <script>
-      const EXERCISES = [
-        "Jumping Jacks",
-        "Wall Sit",
-        "Push-Ups",
-        "Abdominal Crunches",
-        "Step-Up onto Chair",
-        "Squats",
-        "Tricep Dips",
-        "Plank",
-        "High Stepping",
-        "Lunges",
-        "Push-Up and Rotation",
-        "Side Plank right",
-        "Side Plank left",
-      ];
-      const WORK_SECONDS = 30;
-      const REST_SECONDS = 10;
+      const AUSSENROTATION = {
+        name: "Außenrotation mit Thera-Band",
+        hint: "beidarmig, Ellbogen am Körper, Unterarme nach außen drehen",
+      };
 
-      // Build a flat sequence of {type, label, next, seconds} steps: work, rest, work, rest, ... work.
-      const sequence = [
+      // Each exercise is {name, hint?}.
+      const PROGRAMS = [
         {
-          type: "rest",
-          label: "Get Ready!",
-          next: EXERCISES[0],
-          seconds: REST_SECONDS,
+          name: "7 Minuten",
+          work: 30,
+          rest: 10,
+          rounds: 1,
+          exercises: [
+            "Hampelmann",
+            "Wandsitzen",
+            "Liegestütze",
+            "Crunches",
+            "Aufsteigen auf den Stuhl",
+            "Kniebeugen",
+            "Trizeps-Dips",
+            "Unterarmstütz",
+            "Kniehebelauf",
+            "Ausfallschritte",
+            "Liegestütz mit Drehung",
+            "Seitstütz rechts",
+            "Seitstütz links",
+          ].map((name) => ({ name })),
+        },
+        {
+          name: "Zirkel A",
+          work: 40,
+          rest: 20,
+          rounds: 2,
+          exercises: [
+            AUSSENROTATION,
+            {
+              name: "Kurzhantel-Bankdrücken",
+              hint: "flache Bank, Handflächen zueinander, Ellbogen etwa 45° vom Körper, Oberarme nicht tiefer als waagerecht",
+            },
+            {
+              name: "Band auseinanderziehen vor der Brust",
+              hint: "Arme fast gestreckt auf Brusthöhe, Schulterblätter zusammen",
+            },
+            {
+              name: "Trizepsdrücken",
+              hint: "liegend mit Kurzhanteln, Oberarme senkrecht, nur die Unterarme bewegen sich",
+            },
+            {
+              name: "Serratus-Punch",
+              hint: "liegend, Arme gestreckt, Hanteln nur durch Vorschieben der Schultern zur Decke drücken",
+            },
+          ],
+        },
+        {
+          name: "Zirkel B",
+          work: 40,
+          rest: 20,
+          rounds: 2,
+          exercises: [
+            AUSSENROTATION,
+            {
+              name: "Rudern",
+              hint: "Brust auf der schrägen Bank (ca. 30 bis 45°), Ellbogen eng am Körper nach hinten ziehen",
+            },
+            {
+              name: "Seitheben",
+              hint: "leicht nach vorn versetzt, nur bis knapp unter Schulterhöhe, Daumen zeigen nach oben",
+            },
+            { name: "Bizepscurls", hint: "ohne Schwung" },
+            {
+              name: "Reverse Fly",
+              hint: "Brust auf der schrägen Bank, Arme seitlich bis Schulterhöhe, oben kurz halten",
+            },
+          ],
         },
       ];
 
-      EXERCISES.forEach((name, i) => {
-        sequence.push({ type: "work", label: name, seconds: WORK_SECONDS });
-        if (i < EXERCISES.length - 1) {
-          sequence.push({
-            type: "rest",
-            label: "Rest",
-            next: EXERCISES[i + 1],
-            seconds: REST_SECONDS,
-          });
-        }
-      });
+      // Flat list of {type, label, ex, seconds} steps: rest, work, rest, work, ...
+      // A rest step's ex is the exercise that follows it.
+      const buildSequence = (p) =>
+        Array(p.rounds)
+          .fill(p.exercises)
+          .flat()
+          .flatMap((ex, i) => [
+            { type: "rest", label: i ? "Pause" : "Bereit machen!", ex, seconds: i ? p.rest : 10 },
+            { type: "work", label: ex.name, ex, seconds: p.work },
+          ]);
+
+      let sequence = [];
 
       const startScreen = document.getElementById("start-screen");
       const workoutScreen = document.getElementById("workout-screen");
@@ -164,6 +222,7 @@
       const phaseEl = document.getElementById("phase");
       const exerciseEl = document.getElementById("exercise");
       const nextEl = document.getElementById("next");
+      const hintEl = document.getElementById("hint");
       const timeEl = document.getElementById("time");
 
       let stepIndex = 0;
@@ -205,7 +264,9 @@
 
       function speak(text) {
         if (!("speechSynthesis" in window)) return;
-        window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = "de-DE";
+        window.speechSynthesis.speak(utterance);
       }
 
       function announce(text) {
@@ -214,8 +275,8 @@
 
       function stepAnnouncementText(step) {
         return step.type === "rest"
-          ? "Get ready for " + step.next
-          : "Do now: " + step.label;
+          ? "Mach dich bereit für: " + step.ex.name
+          : "Jetzt: " + step.ex.name;
       }
 
       function announceStep(step) {
@@ -224,10 +285,12 @@
 
       function renderStep() {
         const step = sequence[stepIndex];
-        phaseEl.textContent = step.type === "work" ? "Go" : "Rest";
+        phaseEl.textContent = step.type === "work" ? "Los" : "Pause";
         phaseEl.className = step.type;
         exerciseEl.textContent = step.label;
-        nextEl.textContent = step.type === "rest" ? "Next: " + step.next : "";
+        nextEl.textContent =
+          step.type === "rest" ? "Als Nächstes: " + step.ex.name : "";
+        hintEl.textContent = step.ex.hint || "";
         timeEl.textContent = secondsLeft;
       }
 
@@ -240,7 +303,7 @@
           stepIndex++;
           if (stepIndex >= sequence.length) {
             longBeep();
-            announce("Good work!");
+            announce("Gut gemacht!");
             finish();
             return;
           }
@@ -251,7 +314,8 @@
         renderStep();
       }
 
-      function start() {
+      function start(program) {
+        sequence = buildSequence(program);
         getAudioCtx();
         startScreen.style.display = "none";
         doneScreen.style.display = "none";
@@ -271,8 +335,16 @@
         doneScreen.style.display = "flex";
       }
 
-      document.getElementById("start-btn").addEventListener("click", start);
-      document.getElementById("restart-btn").addEventListener("click", start);
+      PROGRAMS.forEach((program) => {
+        const btn = document.createElement("button");
+        btn.textContent = program.name;
+        btn.addEventListener("click", () => start(program));
+        startScreen.append(btn);
+      });
+      document.getElementById("restart-btn").addEventListener("click", () => {
+        doneScreen.style.display = "none";
+        startScreen.style.display = "flex";
+      });
     </script>
   </body>
 </html>
