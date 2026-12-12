@@ -229,6 +229,21 @@
       let secondsLeft = 0;
       let timerId = null;
       let audioCtx = null;
+      let wakeLock = null;
+
+      async function requestWakeLock() {
+        try {
+          wakeLock = await navigator.wakeLock?.request("screen");
+        } catch {}
+      }
+
+      // The browser releases the lock when the page is hidden, so take it
+      // again when the user comes back during a workout.
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible" && timerId) {
+          requestWakeLock();
+        }
+      });
 
       function getAudioCtx() {
         if (!audioCtx) {
@@ -331,10 +346,14 @@
         // setTimeout) so it counts as part of the user gesture on mobile.
         speak(stepAnnouncementText(sequence[0]));
         timerId = setInterval(tick, 1000);
+        requestWakeLock();
       }
 
       function finish() {
         clearInterval(timerId);
+        timerId = null;
+        wakeLock?.release();
+        wakeLock = null;
         workoutScreen.style.display = "none";
         doneScreen.style.display = "flex";
       }
