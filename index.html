@@ -277,10 +277,25 @@
         beep(1320, 0.6);
       }
 
+      // Network voices (localService false) sound much more natural than the
+      // offline default voice on Android.
+      let voice = null;
+      function pickVoice() {
+        const de = speechSynthesis.getVoices().filter((v) => v.lang.startsWith("de"));
+        voice = de.find((v) => !v.localService) || de[0] || null;
+      }
+      if ("speechSynthesis" in window) {
+        pickVoice();
+        speechSynthesis.addEventListener("voiceschanged", pickVoice);
+      }
+
       function speak(text) {
         if (!("speechSynthesis" in window)) return;
         const utterance = new SpeechSynthesisUtterance(text);
         utterance.lang = "de-DE";
+        utterance.voice = voice;
+        utterance.rate = 1.1;
+        utterance.pitch = 1.2;
         window.speechSynthesis.speak(utterance);
       }
 
